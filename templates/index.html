@@ -1,0 +1,995 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Smart Campus Management System - Manage students, courses, attendance and campus announcements.">
+    <meta name="theme-color" content="#17152f">
+    <title>Smart Campus Management System</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+
+{% set is_admin = session.get('role') == 'admin' %}
+
+{% if page in ['login', 'register'] %}
+
+<div class="auth-page">
+    <div class="auth-card">
+
+        <div class="brand auth-brand">
+            <div class="brand-logo">SC</div>
+            <div>
+                <h2>Smart Campus</h2>
+                <p>Campus Management Portal</p>
+            </div>
+        </div>
+
+        <div class="auth-heading">
+            {% if page == 'login' %}
+                <span class="eyebrow">WELCOME BACK</span>
+                <h1>Sign in to your account</h1>
+                <p>Access your campus dashboard and academic information.</p>
+            {% else %}
+                <span class="eyebrow">JOIN OUR CAMPUS</span>
+                <h1>Create your account</h1>
+                <p>Register as a student to access campus services.</p>
+            {% endif %}
+        </div>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="alert alert-{{ category }}" role="alert">
+                        {{ message }}
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+
+        {% if page == 'login' %}
+        <form action="{{ url_for('login') }}" method="POST" class="auth-form">
+
+            <div class="form-group">
+                <label for="login-email">Email address</label>
+                <input
+                    type="email"
+                    id="login-email"
+                    name="email"
+                    placeholder="Enter your email"
+                    autocomplete="email"
+                    maxlength="254"
+                    required>
+            </div>
+
+            <div class="form-group">
+                <label for="login-password">Password</label>
+                <input
+                    type="password"
+                    id="login-password"
+                    name="password"
+                    placeholder="Enter your password"
+                    autocomplete="current-password"
+                    required>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">
+                Sign In
+            </button>
+        </form>
+
+        <p class="auth-switch">
+            Don't have an account?
+            <a href="{{ url_for('register') }}">Create account</a>
+        </p>
+
+        {% else %}
+        <form action="{{ url_for('register') }}" method="POST" class="auth-form">
+
+            <div class="form-group">
+                <label for="register-name">Full name</label>
+                <input
+                    type="text"
+                    id="register-name"
+                    name="name"
+                    placeholder="Enter your full name"
+                    minlength="2"
+                    maxlength="100"
+                    autocomplete="name"
+                    required>
+            </div>
+
+            <div class="form-group">
+                <label for="register-email">Email address</label>
+                <input
+                    type="email"
+                    id="register-email"
+                    name="email"
+                    placeholder="Enter your email"
+                    autocomplete="email"
+                    maxlength="254"
+                    required>
+            </div>
+
+            <div class="form-group">
+                <label for="register-password">Password</label>
+                <input
+                    type="password"
+                    id="register-password"
+                    name="password"
+                    placeholder="Create a password"
+                    minlength="8"
+                    autocomplete="new-password"
+                    required>
+                <small>Use at least 8 characters.</small>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">
+                Create Account
+            </button>
+        </form>
+
+        <p class="auth-switch">
+            Already registered?
+            <a href="{{ url_for('login') }}">Sign in</a>
+        </p>
+        {% endif %}
+
+        <p class="auth-footer">Smart Campus Management System</p>
+    </div>
+</div>
+
+{% else %}
+
+<div class="app-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+        <div class="brand">
+            <div class="brand-logo">SC</div>
+            <div>
+                <h2>Smart Campus</h2>
+                <p>Management Portal</p>
+            </div>
+        </div>
+
+        <div class="sidebar-user">
+            <div class="user-avatar">
+                {{ session.get('name', 'U')[:1]|upper }}
+            </div>
+            <div class="user-info">
+                <strong>{{ session.get('name', 'User') }}</strong>
+                <span>{{ session.get('role', 'student')|title }}</span>
+            </div>
+        </div>
+
+        <nav class="nav-links" aria-label="Main navigation">
+
+            <span class="nav-label">MAIN MENU</span>
+
+            <a href="{{ url_for('dashboard') }}"
+               class="nav-link {% if page == 'dashboard' %}active{% endif %}">
+                <span>▦</span> Dashboard
+            </a>
+
+            <a href="{{ url_for('courses') }}"
+               class="nav-link {% if page == 'courses' %}active{% endif %}">
+                <span>▤</span> Courses
+            </a>
+
+            {% if not is_admin %}
+            <a href="{{ url_for('my_courses') }}"
+               class="nav-link {% if page == 'my_courses' %}active{% endif %}">
+                <span>▣</span> My Courses
+            </a>
+            {% endif %}
+
+            <a href="{{ url_for('attendance') }}"
+               class="nav-link {% if page == 'attendance' %}active{% endif %}">
+                <span>✓</span> Attendance
+            </a>
+
+            <a href="{{ url_for('announcements') }}"
+               class="nav-link {% if page == 'announcements' %}active{% endif %}">
+                <span>◉</span> Announcements
+            </a>
+
+            {% if is_admin %}
+            <span class="nav-label">ADMINISTRATION</span>
+
+            <a href="{{ url_for('students') }}"
+               class="nav-link {% if page == 'students' %}active{% endif %}">
+                <span>♙</span> Students
+            </a>
+
+            <a href="{{ url_for('performance') }}"
+               class="nav-link {% if page == 'performance' %}active{% endif %}">
+                <span>▥</span> Performance
+            </a>
+
+            <a href="{{ url_for('course_analytics') }}"
+               class="nav-link {% if page == 'course_analytics' %}active{% endif %}">
+                <span>◫</span> Course Analytics
+            </a>
+            {% endif %}
+
+            <span class="nav-label">ACCOUNT</span>
+
+            <a href="{{ url_for('profile') }}"
+               class="nav-link {% if page == 'profile' %}active{% endif %}">
+                <span>◎</span> My Profile
+            </a>
+
+            <a href="{{ url_for('logout') }}" class="nav-link logout-link">
+                <span>↪</span> Logout
+            </a>
+
+        </nav>
+
+        <div class="sidebar-footer">
+            <p>Smart Campus System</p>
+            <small>Academic Portal · 2026</small>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <button type="button"
+                class="menu-toggle"
+                id="menuToggle"
+                aria-label="Toggle navigation"
+                aria-controls="sidebar"
+                aria-expanded="false">
+            ☰
+        </button>
+
+        <!-- TOP BAR -->
+        <header class="topbar">
+            <div>
+                <span class="eyebrow">SMART CAMPUS MANAGEMENT</span>
+
+                {% if page == 'dashboard' %}
+                    <h1>Dashboard</h1>
+                    <p>Welcome back, {{ session.get('name', 'User') }}.</p>
+                {% elif page == 'courses' %}
+                    <h1>Courses</h1>
+                    <p>Explore and manage academic courses.</p>
+                {% elif page == 'my_courses' %}
+                    <h1>My Courses</h1>
+                    <p>View your enrolled courses.</p>
+                {% elif page == 'attendance' %}
+                    <h1>Attendance</h1>
+                    <p>Review academic attendance records.</p>
+                {% elif page == 'announcements' %}
+                    <h1>Announcements</h1>
+                    <p>Stay informed about campus updates.</p>
+                {% elif page == 'students' %}
+                    <h1>Student Management</h1>
+                    <p>Manage registered student accounts.</p>
+                {% elif page == 'performance' %}
+                    <h1>Student Performance</h1>
+                    <p>Review student participation and attendance.</p>
+                {% elif page == 'course_analytics' %}
+                    <h1>Course Analytics</h1>
+                    <p>Explore course enrollment and attendance data.</p>
+                {% elif page == 'profile' %}
+                    <h1>My Profile</h1>
+                    <p>View your account information.</p>
+                {% endif %}
+            </div>
+
+            <div class="topbar-user">
+                <div class="user-avatar">
+                    {{ session.get('name', 'U')[:1]|upper }}
+                </div>
+                <div>
+                    <strong>{{ session.get('name', 'User') }}</strong>
+                    <span>{{ session.get('role', 'student')|title }}</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- FLASH MESSAGES -->
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                <div class="flash-container" aria-live="polite">
+                    {% for category, message in messages %}
+                        <div class="alert alert-{{ category }}" role="alert">
+                            {{ message }}
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+        {% endwith %}
+
+        <!-- DASHBOARD -->
+        {% if page == 'dashboard' %}
+
+        <section class="welcome-banner">
+            <div>
+                <span class="welcome-tag">CAMPUS OVERVIEW</span>
+                <h2>Your campus, connected.</h2>
+                <p>Manage academic activities and stay updated in one place.</p>
+            </div>
+            <div class="welcome-decoration">✦</div>
+        </section>
+
+        <section class="stats-grid">
+
+            <article class="stat-card">
+                <div class="stat-icon purple">♙</div>
+                <div>
+                    <span>Total Students</span>
+                    <h2>{{ total_students }}</h2>
+                    <small>Registered students</small>
+                </div>
+            </article>
+
+            <article class="stat-card">
+                <div class="stat-icon blue">▤</div>
+                <div>
+                    <span>Total Courses</span>
+                    <h2>{{ total_courses }}</h2>
+                    <small>Available courses</small>
+                </div>
+            </article>
+
+            <article class="stat-card">
+                <div class="stat-icon green">✓</div>
+                <div>
+                    <span>Enrollments</span>
+                    <h2>{{ total_enrollments }}</h2>
+                    <small>Course registrations</small>
+                </div>
+            </article>
+
+            <article class="stat-card">
+                <div class="stat-icon orange">◉</div>
+                <div>
+                    <span>Announcements</span>
+                    <h2>{{ total_announcements }}</h2>
+                    <small>Campus updates</small>
+                </div>
+            </article>
+
+        </section>
+
+        <section class="charts-grid">
+
+            <article class="card chart-card">
+                <div class="card-header">
+                    <div>
+                        <h3>Course Enrollment Overview</h3>
+                        <p>Number of students enrolled in each course</p>
+                    </div>
+                    <span class="card-icon">▥</span>
+                </div>
+                <div class="analytics-chart">
+                    <canvas id="courseChart"
+                            aria-label="Course enrollment chart"
+                            role="img"></canvas>
+                </div>
+            </article>
+
+            <article class="card chart-card">
+                <div class="card-header">
+                    <div>
+                        <h3>Attendance Overview</h3>
+                        <p>Present and absent attendance records</p>
+                    </div>
+                    <span class="card-icon">◔</span>
+                </div>
+                <div class="analytics-chart">
+                    <canvas id="attendanceChart"
+                            aria-label="Attendance chart"
+                            role="img"></canvas>
+                </div>
+            </article>
+
+        </section>
+
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h3>Recent Announcements</h3>
+                    <p>Latest campus notifications</p>
+                </div>
+                <a href="{{ url_for('announcements') }}" class="text-link">
+                    View all →
+                </a>
+            </div>
+
+            {% if announcements %}
+            <div class="announcement-list">
+                {% for item in announcements %}
+                <article class="announcement-item">
+                    <div class="announcement-icon">◉</div>
+                    <div>
+                        <h4>{{ item.title }}</h4>
+                        <p>{{ item.message }}</p>
+                        <small>
+                            {{ item.created_at if item.created_at else 'Recently published' }}
+                        </small>
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+                <div class="empty-state">
+                    <span>◉</span>
+                    <h3>No announcements yet</h3>
+                    <p>Campus updates will appear here.</p>
+                </div>
+            {% endif %}
+        </section>
+
+        <!-- COURSES -->
+        {% elif page == 'courses' %}
+
+        {% if is_admin %}
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h3>Add a New Course</h3>
+                    <p>Create a course in the campus database.</p>
+                </div>
+            </div>
+
+            <form action="{{ url_for('add_course') }}"
+                  method="POST"
+                  class="form-grid">
+
+                <div class="form-group">
+                    <label for="course-name">Course name</label>
+                    <input id="course-name" type="text" name="name"
+                           maxlength="150" placeholder="Example: Python Programming"
+                           required>
+                </div>
+
+                <div class="form-group">
+                    <label for="course-code">Course code</label>
+                    <input id="course-code" type="text" name="code"
+                           maxlength="30" placeholder="Example: CS201"
+                           required>
+                </div>
+
+                <div class="form-group">
+                    <label for="instructor">Instructor</label>
+                    <input id="instructor" type="text" name="instructor"
+                           maxlength="100" placeholder="Instructor name">
+                </div>
+
+                <div class="form-group">
+                    <label for="credits">Credits</label>
+                    <input id="credits" type="number" name="credits"
+                           min="1" max="10" value="3" required>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">+ Add Course</button>
+                </div>
+            </form>
+        </section>
+        {% endif %}
+
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h3>Available Courses</h3>
+                    <p>Browse academic courses and enrollment information.</p>
+                </div>
+                <span class="count-label">{{ courses|length }} courses</span>
+            </div>
+
+            {% if courses %}
+            <div class="course-grid">
+                {% for course in courses %}
+                <article class="course-card">
+                    <div class="course-card-top">
+                        <span class="course-code">{{ course.code }}</span>
+                        <span class="course-symbol">▤</span>
+                    </div>
+
+                    <h3>{{ course.name }}</h3>
+                    <p>Instructor: {{ course.instructor if course.instructor else 'Not Assigned' }}</p>
+
+                    <div class="course-details">
+                        <span>{{ course.credits }} Credits</span>
+                        <span>{{ course.student_count }} Students</span>
+                    </div>
+
+                    {% if is_admin %}
+                    <form action="{{ url_for('delete_course', course_id=course.id) }}"
+                          method="POST"
+                          onsubmit="return confirm('Delete this course?');">
+                        <button type="submit" class="btn btn-danger btn-full">Delete Course</button>
+                    </form>
+                    {% else %}
+                    <form action="{{ url_for('enroll', course_id=course.id) }}" method="POST">
+                        <button type="submit" class="btn btn-primary btn-full">Enroll Now</button>
+                    </form>
+                    {% endif %}
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <span>▤</span>
+                <h3>No courses available</h3>
+                <p>Courses will appear here when they are added.</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- MY COURSES -->
+        {% elif page == 'my_courses' %}
+
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h3>My Enrolled Courses</h3>
+                    <p>Courses associated with your student account.</p>
+                </div>
+                <span class="count-label">{{ courses|length }} enrolled</span>
+            </div>
+
+            {% if courses %}
+            <div class="course-grid">
+                {% for course in courses %}
+                <article class="course-card">
+                    <div class="course-card-top">
+                        <span class="course-code">{{ course.code }}</span>
+                        <span class="course-symbol">▤</span>
+                    </div>
+                    <h3>{{ course.name }}</h3>
+                    <p>Instructor: {{ course.instructor if course.instructor else 'Not Assigned' }}</p>
+                    <div class="course-details">
+                        <span>{{ course.credits }} Credits</span>
+                        <span>Enrolled</span>
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <span>▤</span>
+                <h3>You haven't enrolled in any courses</h3>
+                <p>Explore available courses to get started.</p>
+                <a href="{{ url_for('courses') }}" class="btn btn-primary">Explore Courses</a>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- ATTENDANCE -->
+        {% elif page == 'attendance' %}
+
+        {% if is_admin %}
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h3>Record Attendance</h3>
+                    <p>Submit attendance for a student and course.</p>
+                </div>
+            </div>
+
+            <form action="{{ url_for('mark_attendance') }}" method="POST" class="form-grid">
+                <div class="form-group">
+                    <label for="attendance-student">Student</label>
+                    <select id="attendance-student" name="student_id" required>
+                        <option value="">Select student</option>
+                        {% for student in students %}
+                        <option value="{{ student.id }}">{{ student.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="attendance-course">Course</label>
+                    <select id="attendance-course" name="course_id" required>
+                        <option value="">Select course</option>
+                        {% for course in courses %}
+                        <option value="{{ course.id }}">{{ course.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="form-group">
+                    <label for="attendance-date">Date</label>
+                    <input type="date" id="attendance-date" name="date" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="attendance-status">Status</label>
+                    <select id="attendance-status" name="status" required>
+                        <option value="">Select status</option>
+                        <option value="Present">Present</option>
+                        <option value="Absent">Absent</option>
+                    </select>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">Save Attendance</button>
+                </div>
+            </form>
+        </section>
+        {% endif %}
+
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h3>Attendance Records</h3>
+                    <p>{% if is_admin %}Attendance records for all students.{% else %}Your attendance history.{% endif %}</p>
+                </div>
+                <span class="count-label">{{ records|length }} records</span>
+            </div>
+
+            {% if records %}
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            {% if is_admin %}<th>Student</th>{% endif %}
+                            <th>Course</th>
+                            <th>Date</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for record in records %}
+                        <tr>
+                            {% if is_admin %}<td>{{ record.student_name }}</td>{% endif %}
+                            <td>{{ record.course_name }}</td>
+                            <td>{{ record.date }}</td>
+                            <td>
+                                <span class="status-badge {% if record.status == 'Present' %}status-present{% else %}status-absent{% endif %}">
+                                    {{ record.status }}
+                                </span>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <span>✓</span>
+                <h3>No attendance records</h3>
+                <p>Attendance records will appear here.</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- ANNOUNCEMENTS -->
+        {% elif page == 'announcements' %}
+
+        {% if is_admin %}
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h3>Publish Announcement</h3>
+                    <p>Share an update with the campus community.</p>
+                </div>
+            </div>
+
+            <form action="{{ url_for('add_announcement') }}" method="POST">
+                <div class="form-group">
+                    <label for="announcement-title">Announcement title</label>
+                    <input type="text" id="announcement-title" name="title"
+                           maxlength="200" placeholder="Enter announcement title" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="announcement-message">Message</label>
+                    <textarea id="announcement-message" name="message"
+                              rows="5" maxlength="5000"
+                              placeholder="Write your announcement..." required></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Publish Announcement</button>
+            </form>
+        </section>
+        {% endif %}
+
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h3>Campus Updates</h3>
+                    <p>Announcements and important information.</p>
+                </div>
+                <span class="count-label">{{ announcements|length }} updates</span>
+            </div>
+
+            {% if announcements %}
+            <div class="announcement-list">
+                {% for item in announcements %}
+                <article class="announcement-item">
+                    <div class="announcement-icon">◉</div>
+                    <div>
+                        <h4>{{ item.title }}</h4>
+                        <p>{{ item.message }}</p>
+                        <small>{{ item.created_at if item.created_at else 'Campus announcement' }}</small>
+                    </div>
+                </article>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <span>◉</span>
+                <h3>No announcements available</h3>
+                <p>New campus announcements will appear here.</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- STUDENTS -->
+        {% elif page == 'students' %}
+
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h3>Registered Students</h3>
+                    <p>View and manage student accounts.</p>
+                </div>
+                <span class="count-label">{{ students|length }} students</span>
+            </div>
+
+            {% if students %}
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Email</th>
+                            <th>Enrolled Courses</th>
+                            <th>Account Type</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in students %}
+                        <tr>
+                            <td>
+                                <div class="table-user">
+                                    <div class="user-avatar">{{ student.name[:1]|upper }}</div>
+                                    <strong>{{ student.name }}</strong>
+                                </div>
+                            </td>
+                            <td>{{ student.email }}</td>
+                            <td>{{ student.course_count }}</td>
+                            <td><span class="status-badge status-present">Student</span></td>
+                            <td>
+                                <form action="{{ url_for('delete_student', student_id=student.id) }}"
+                                      method="POST"
+                                      onsubmit="return confirm('Delete this student account?');">
+                                    <button type="submit" class="btn btn-danger btn-small">Delete</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <span>♙</span>
+                <h3>No students registered</h3>
+                <p>Registered student accounts will appear here.</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- PERFORMANCE -->
+        {% elif page == 'performance' %}
+
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h3>Student Performance Overview</h3>
+                    <p>Enrollment and attendance participation summary.</p>
+                </div>
+                <span class="count-label">{{ students|length }} students</span>
+            </div>
+
+            {% if students %}
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Student</th>
+                            <th>Email</th>
+                            <th>Courses Enrolled</th>
+                            <th>Present</th>
+                            <th>Total Records</th>
+                            <th>Attendance Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in students %}
+                        <tr>
+                            <td><strong>{{ student.name }}</strong></td>
+                            <td>{{ student.email }}</td>
+                            <td>{{ student.course_count }}</td>
+                            <td>{{ student.present_count }}</td>
+                            <td>{{ student.total_attendance }}</td>
+                            <td>
+                                {% if student.total_attendance > 0 %}
+                                    {{ ((student.present_count / student.total_attendance) * 100)|round(1) }}%
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <span>▥</span>
+                <h3>No performance data</h3>
+                <p>Student performance data will appear here.</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- COURSE ANALYTICS -->
+        {% elif page == 'course_analytics' %}
+
+        <section class="card">
+            <div class="card-header">
+                <div>
+                    <h3>Course Analytics</h3>
+                    <p>Enrollment and attendance insights by course.</p>
+                </div>
+                <span class="count-label">{{ courses|length }} courses</span>
+            </div>
+
+            {% if courses %}
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Course</th>
+                            <th>Code</th>
+                            <th>Instructor</th>
+                            <th>Enrollments</th>
+                            <th>Attendance Records</th>
+                            <th>Present</th>
+                            <th>Attendance Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for course in courses %}
+                        <tr>
+                            <td><strong>{{ course.name }}</strong></td>
+                            <td>{{ course.code }}</td>
+                            <td>{{ course.instructor if course.instructor else 'Not Assigned' }}</td>
+                            <td>{{ course.enrollments }}</td>
+                            <td>{{ course.total_attendance }}</td>
+                            <td>{{ course.present_count }}</td>
+                            <td>
+                                {% if course.total_attendance > 0 %}
+                                    {{ ((course.present_count / course.total_attendance) * 100)|round(1) }}%
+                                {% else %}
+                                    N/A
+                                {% endif %}
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% else %}
+            <div class="empty-state">
+                <span>◫</span>
+                <h3>No course analytics available</h3>
+                <p>Course data will appear here when available.</p>
+            </div>
+            {% endif %}
+        </section>
+
+        <!-- PROFILE -->
+        {% elif page == 'profile' %}
+
+        <section class="profile-grid">
+            <article class="card profile-card">
+                <div class="profile-cover"></div>
+                <div class="profile-content">
+                    <div class="profile-avatar">{{ profile.name[:1]|upper }}</div>
+                    <h2>{{ profile.name }}</h2>
+                    <p>{{ profile.email }}</p>
+                    <span class="status-badge status-present">{{ profile.role|title }} Account</span>
+                </div>
+            </article>
+
+            <article class="card">
+                <div class="card-header">
+                    <div>
+                        <h3>Account Information</h3>
+                        <p>Your registered campus account details.</p>
+                    </div>
+                </div>
+
+                <div class="profile-details">
+                    <div class="detail-row">
+                        <span>Full Name</span>
+                        <strong>{{ profile.name }}</strong>
+                    </div>
+                    <div class="detail-row">
+                        <span>Email Address</span>
+                        <strong>{{ profile.email }}</strong>
+                    </div>
+                    <div class="detail-row">
+                        <span>Account ID</span>
+                        <strong>{{ profile.id }}</strong>
+                    </div>
+                    <div class="detail-row">
+                        <span>Role</span>
+                        <strong>{{ profile.role|title }}</strong>
+                    </div>
+                </div>
+
+                <a href="{{ url_for('logout') }}" class="btn btn-outline">Sign Out</a>
+            </article>
+        </section>
+
+        {% endif %}
+
+        <!-- FOOTER -->
+        <footer class="main-footer">
+            <p>© 2026 Smart Campus Management System</p>
+            <p>Powered by Flask and Supabase</p>
+        </footer>
+
+    </main>
+</div>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+    const menuToggle = document.getElementById("menuToggle");
+    const sidebar = document.getElementById("sidebar");
+
+    if (!menuToggle || !sidebar) return;
+
+    menuToggle.addEventListener("click", function () {
+        const isOpen = sidebar.classList.toggle("open");
+        menuToggle.setAttribute("aria-expanded", String(isOpen));
+    });
+
+    document.addEventListener("click", function (event) {
+        if (
+            window.innerWidth <= 760 &&
+            sidebar.classList.contains("open") &&
+            !sidebar.contains(event.target) &&
+            !menuToggle.contains(event.target)
+        ) {
+            sidebar.classList.remove("open");
+            menuToggle.setAttribute("aria-expanded", "false");
+        }
+    });
+
+    sidebar.querySelectorAll(".nav-link").forEach(function (link) {
+        link.addEventListener("click", function () {
+            sidebar.classList.remove("open");
+            menuToggle.setAttribute("aria-expanded", "false");
+        });
+    });
+});
+</script>
+
+{% endif %}
+
+</body>
+</html>
